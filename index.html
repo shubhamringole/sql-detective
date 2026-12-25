@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SQL Detective: The Missing Data</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#121212);--ink:light-dark(#151515,#ececec);--mut:light-dark(#5d5d5d,#a9a9a9);--line:light-dark(#dedede,#333);--red:#c8102e;--card:light-dark(#f6f6f4,#1c1c1c);--ok:#127a3e;--code:#16181d}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:'Special Elite',monospace;font-weight:400;line-height:1.05;margin:0}code,pre,textarea{font-family:'JetBrains Mono',monospace}
+button{font:600 15px Inter,sans-serif;min-height:44px;border-radius:10px;border:2px solid var(--ink);background:var(--ink);color:var(--bg);padding:0 16px;cursor:pointer}button.alt{background:transparent;color:var(--ink)}button:focus-visible,textarea:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{border-bottom:3px solid var(--ink);padding:26px 0 22px;position:relative;overflow:hidden}
+header .wrap{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:24px;align-items:center}
+header h1{font-size:clamp(34px,6vw,54px)}header p{color:var(--mut);margin:10px 0 0;max-width:60ch}
+.stamp{justify-self:end;border:4px solid var(--red);color:var(--red);font:400 clamp(22px,4vw,38px) 'Special Elite',monospace;padding:6px 18px;transform:rotate(-8deg);border-radius:6px;letter-spacing:.04em;opacity:.9}
+.brief{background:var(--card);border-left:6px solid var(--red);padding:16px 18px;margin:18px 0 0;border-radius:0 10px 10px 0;font-size:15.5px}
+@media(max-width:760px){header .wrap{grid-template-columns:1fr}.stamp{justify-self:start;margin-top:4px}}
+</style>
+<header><div class="wrap"><div><h1>SQL Detective:<br>The Missing Data</h1><p>Case #2026-1220 · The Analyst Mind</p>
+<div class="brief"><b>Raat 2 baje</b> office ke SERVER-07 se poora customer data chori ho gaya. CCTV band tha. Saboot sirf database mein hai. Har clue ke liye ek SQL query likho, results padho, aur aakhir mein chor ka naam batao.</div></div>
+<div class="stamp">CLASSIFIED</div></div></header>
+<style>
+main .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:22px;padding-top:22px;padding-bottom:40px}
+@media(max-width:900px){main .wrap{grid-template-columns:1fr}}
+.steps{display:grid;gap:12px;align-content:start}
+.step{border:2px solid var(--line);border-radius:14px;padding:14px 16px;background:var(--bg)}
+.step.cur{border-color:var(--ink)}.step.done{border-color:var(--ok)}.step.lock{opacity:.45}
+.step h2{font-size:22px;display:flex;gap:10px;align-items:baseline}.step h2 small{font:700 12px Inter;color:var(--mut)}
+.step p{margin:8px 0}.step .row{display:flex;gap:8px;flex-wrap:wrap}.step .row button{min-height:38px;font-size:14px;padding:0 12px}
+.hint{display:none;background:var(--card);border-radius:10px;padding:10px 12px;font-size:14.5px}.hint.show{display:block}
+.twist{display:none;border:2px dashed var(--red);border-radius:12px;padding:12px;margin-top:8px}.twist.show{display:block}
+.okmsg{color:var(--ok);font-weight:800;display:none}.done .okmsg{display:block}
+</style>
+<main><div class="wrap">
+<section class="steps" id="steps"></section>
+<section>
+<style>
+.tables{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.tables button{min-height:38px;font:600 13px 'JetBrains Mono',monospace;background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.schema{font:13px/1.5 'JetBrains Mono',monospace;color:var(--mut);margin:0 0 10px}
+textarea{width:100%;min-height:170px;background:var(--code);color:#e8ecf4;border:0;border-radius:14px;padding:14px;font-size:16px;line-height:1.5;resize:vertical}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.out{border:2px solid var(--line);border-radius:14px;overflow:auto;max-height:420px}
+table{border-collapse:collapse;width:100%;font:14px 'JetBrains Mono',monospace}th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}th{background:var(--card);position:sticky;top:0}
+.err{color:var(--red);padding:12px;font:14px 'JetBrains Mono',monospace;white-space:pre-wrap}.empty{color:var(--mut);padding:14px}
+</style>
+<div class="tables" id="tables"></div>
+<p class="schema" id="schema">Tables load ho rahi hain…</p>
+<label for="sql" class="schema">Apni query yahan likho:</label>
+<textarea id="sql" spellcheck="false">SELECT * FROM employees;</textarea>
+<div class="bar"><button id="run">▶ Run query</button><button class="alt" id="clear">Clear</button></div>
+<div class="out" id="out"><div class="empty">Query chalao, result yahan dikhega.</div></div>
+</section></div></main>
+<style>
+#accuse{border-top:3px solid var(--ink);padding:26px 0 40px;display:none}#accuse.show{display:block}
+#accuse h2{font-size:clamp(28px,5vw,40px)}.names{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}.names button{background:transparent;color:var(--ink)}
+#verdict{font-size:17px;max-width:70ch}#solved{display:none;background:var(--card);border:3px solid var(--ok);border-radius:16px;padding:20px;margin-top:14px}#solved.show{display:block}
+#solved h2{color:var(--ok)}
+footer{border-top:1px solid var(--line);padding:18px 0 30px;color:var(--mut);font-size:14px}footer a{color:var(--red)}
+</style>
+<section id="accuse"><div class="wrap"><h2>Chor kaun hai?</h2><p>Saare clues dekh liye? Ab naam chuno.</p><div class="names" id="names"></div><p id="verdict"></p>
+<div id="solved"><h2>Case solved! 🕵️</h2><p><b>Priya</b> ne Arjun ka account use kiya. Arjun 02:05 se 02:40 tak cafeteria mein tha, lekin uske account ka 02:09 wala login <b>LT-31</b> se hua, jo Priya ka laptop hai. Usi session se 02:13 par <code>customers_full.csv</code> (4,820 MB) download hua.</p>
+<p>Patterns jo aapne use kiye: <b>WHERE + BETWEEN</b>, <b>JOIN</b>, <b>subquery</b> aur <b>self join</b> (employees table ko do baar join karna).</p>
+<p>Screenshot lo aur Instagram story par <b>@analystmind</b> ko tag karo. Aur comment mein batao, aapne kitne clues mein solve kiya?</p></div></div></section>
+<footer><div class="wrap">Made by Shubham Ingole · <b>The Analyst Mind</b> · Instagram @analystmind. Sab log, company aur data kaalpanik (fictional) hain. Queries aapke browser mein hi chalti hain (SQLite).</div></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.12.0/sql-asm.js"></script>
+<script>
+{
+const DATA=`CREATE TABLE employees (emp_id INTEGER, name TEXT, dept TEXT, laptop TEXT);
+INSERT INTO employees VALUES
+(101,'Sneha','Analytics','LT-14'),(102,'Vikram','Security','LT-02'),(103,'Arjun','Data (Intern)','LT-22'),
+(104,'Priya','Data Engineering','LT-31'),(105,'Rahul','DevOps','LT-09'),(106,'Neel','Manager','LT-05'),
+(107,'Kavya','HR','LT-17'),(108,'Imran','Finance','LT-11');
+CREATE TABLE badge_logs (log_id INTEGER, emp_id INTEGER, door TEXT, scan_time TEXT);
+INSERT INTO badge_logs VALUES
+(1,106,'Main Gate','2026-12-19 21:40'),(2,107,'Main Gate','2026-12-19 22:05'),(3,105,'Main Gate','2026-12-19 22:30'),
+(4,106,'Main Gate','2026-12-19 23:10'),(5,107,'Main Gate','2026-12-19 23:45'),(6,105,'Server Room','2026-12-20 00:15'),
+(7,105,'Main Gate','2026-12-20 00:40'),(8,102,'Main Gate','2026-12-20 01:00'),(9,101,'Main Gate','2026-12-20 01:05'),
+(10,103,'Main Gate','2026-12-20 01:20'),(11,104,'Main Gate','2026-12-20 01:35'),(12,101,'Cafeteria','2026-12-20 01:58'),
+(13,102,'Main Gate','2026-12-20 02:00'),(14,103,'Cafeteria','2026-12-20 02:05'),(15,103,'Cafeteria','2026-12-20 02:40'),
+(16,101,'Main Gate','2026-12-20 02:45'),(17,103,'Main Gate','2026-12-20 02:50'),(18,104,'Main Gate','2026-12-20 02:55'),
+(19,102,'Main Gate','2026-12-20 03:00'),(20,108,'Main Gate','2026-12-20 08:55');
+CREATE TABLE logins (login_id INTEGER, emp_id INTEGER, server TEXT, from_laptop TEXT, login_time TEXT);
+INSERT INTO logins VALUES
+(1,105,'SERVER-07','LT-09','2026-12-20 00:20'),(2,101,'SERVER-03','LT-14','2026-12-20 01:12'),
+(3,104,'SERVER-07','LT-31','2026-12-20 02:02'),(4,103,'SERVER-07','LT-31','2026-12-20 02:09'),
+(5,101,'SERVER-03','LT-14','2026-12-20 02:15'),(6,105,'SERVER-07','LT-09','2026-12-20 09:10');
+CREATE TABLE downloads (download_id INTEGER, emp_id INTEGER, server TEXT, file_name TEXT, size_mb INTEGER, download_time TEXT);
+INSERT INTO downloads VALUES
+(1,105,'SERVER-07','deploy_logs.txt',3,'2026-12-20 00:25'),(2,101,'SERVER-03','sales_report.xlsx',2,'2026-12-20 01:30'),
+(3,104,'SERVER-07','etl_errors.log',1,'2026-12-20 02:04'),(4,103,'SERVER-07','customers_full.csv',4820,'2026-12-20 02:13'),
+(5,101,'SERVER-03','dashboard.png',1,'2026-12-20 02:20');
+`;
+const T1="'2026-12-20 01:00'",T3="'2026-12-20 03:00'";
+const STEPS=[
+{t:'Clue 1 · Kaun andar tha?',q:'Raat <b>1:00 se 3:00</b> ke beech office mein kaun-kaun tha? <code>badge_logs</code> mein har card scan hai. Naam chahiye, toh <code>employees</code> se JOIN karo.',
+ h:'badge_logs ko employees se emp_id par JOIN karo, aur scan_time par BETWEEN '+T1+' AND '+T3+' lagao. DISTINCT naam lo.',
+ s:"SELECT DISTINCT e.name\nFROM badge_logs b\nJOIN employees e ON e.emp_id = b.emp_id\nWHERE b.scan_time BETWEEN '2026-12-20 01:00' AND '2026-12-20 03:00'\nORDER BY e.name;",
+ ok:r=>same(names(r),['Arjun','Priya','Sneha','Vikram']),done:'4 suspects: Arjun, Priya, Sneha, Vikram.'},
+{t:'Clue 2 · SERVER-07',q:'Data <b>SERVER-07</b> se gaya. In 4 mein se kisne <b>2:00 se 2:30</b> ke beech SERVER-07 par login kiya? <code>logins</code> table dekho.',
+ h:'logins ko employees se JOIN karo. WHERE server = \'SERVER-07\' AND login_time BETWEEN \'2026-12-20 02:00\' AND \'2026-12-20 02:30\'.',
+ s:"SELECT DISTINCT e.name, l.login_time\nFROM logins l\nJOIN employees e ON e.emp_id = l.emp_id\nWHERE l.server = 'SERVER-07'\n  AND l.login_time BETWEEN '2026-12-20 02:00' AND '2026-12-20 02:30';",
+ ok:r=>same(names(r),['Arjun','Priya']),done:'Bache 2: Arjun aur Priya.'},
+{t:'Clue 3 · Download',q:'<code>downloads</code> table mein sabse <b>bada</b> download kis account se, kab hua?',
+ h:'downloads ko employees se JOIN karo, ORDER BY size_mb DESC, LIMIT 1.',
+ s:"SELECT e.name, d.file_name, d.size_mb, d.download_time\nFROM downloads d\nJOIN employees e ON e.emp_id = d.emp_id\nORDER BY d.size_mb DESC\nLIMIT 1;",
+ ok:r=>has(r,'customers_full.csv'),done:'Arjun ke account se customers_full.csv (4,820 MB), 02:13 par.',
+ tw:'<b>Twist:</b> Arjun ke badge scans dekho: <code>SELECT * FROM badge_logs WHERE emp_id = 103;</code> 02:05 se 02:40 tak woh <b>Cafeteria</b> mein tha. Toh download ke waqt uske account par kaun tha?'},
+{t:'Clue 4 · Kiska laptop?',q:'<code>logins.from_laptop</code> batata hai login kis laptop se hua. Arjun ke 02:09 wale login ka laptop kiska hai? <code>employees.laptop</code> se match karo.',
+ h:'logins ko employees se do baar JOIN karo: ek baar account (emp_id) ke liye, ek baar laptop owner (laptop = from_laptop) ke liye.',
+ s:"SELECT a.name AS account, l.from_laptop, l.login_time,\n       o.name AS laptop_owner\nFROM logins l\nJOIN employees a ON a.emp_id = l.emp_id\nJOIN employees o ON o.laptop = l.from_laptop\nWHERE l.server = 'SERVER-07'\n  AND l.login_time BETWEEN '2026-12-20 02:00' AND '2026-12-20 02:30';",
+ ok:r=>has(r,'LT-31'),done:'Arjun ka login LT-31 se hua. Ab naam chuno! 👇'}];
+let db=null,st={step:0,sql:''};
+const $=i=>document.getElementById(i),esc=s=>String(s??'NULL').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function names(r){const s=new Set();r.forEach(x=>x.values.forEach(v=>v.forEach(c=>{if(typeof c==='string'&&/^[A-Z][a-z]+$/.test(c))s.add(c)})));return [...s].sort()}
+const same=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
+const has=(r,t)=>r.some(x=>x.values.some(v=>v.some(c=>String(c).includes(t))));
+function drawSteps(){$('steps').innerHTML=STEPS.map((s,i)=>`<div class="step ${i<st.step?'done':i===st.step?'cur':'lock'}"><h2>${s.t} <small>${i<st.step?'✓ solved':i===st.step?'abhi':'locked'}</small></h2>
+ <p>${s.q}</p>${i<=st.step?`<div class="row"><button class="alt" data-h="${i}">💡 Hint</button><button class="alt" data-s="${i}">Solution query</button></div><div class="hint" id="h${i}">${esc(s.h)}</div>`:''}
+ <p class="okmsg">✓ ${s.done}</p>${s.tw&&i<st.step?`<div class="twist show">${s.tw}</div>`:''}</div>`).join('');
+ $('accuse').classList.toggle('show',st.step>=STEPS.length)}
+function save(){try{localStorage.setItem('sqldet',JSON.stringify(st))}catch(e){}}
+function run(){if(!db)return;const q=$('sql').value;st.sql=q;let r;try{r=db.exec(q)}catch(e){$('out').innerHTML=`<div class="err">Error: ${esc(e.message)}</div>`;return}
+ if(!r.length){$('out').innerHTML='<div class="empty">Koi rows nahi aayi. Filter check karo.</div>';return}
+ const x=r[r.length-1];$('out').innerHTML=`<table><thead><tr>${x.columns.map(c=>`<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${x.values.map(v=>`<tr>${v.map(c=>`<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+ if(st.step<STEPS.length&&STEPS[st.step].ok(r)){st.step++;drawSteps();save();if(innerWidth<900)(document.querySelector('.step.cur')||$('accuse')).scrollIntoView({behavior:'smooth',block:'start'})}
+ save()}
+function start(d){if(d&&typeof d.step==='number')st=d;else{try{const s=JSON.parse(localStorage.getItem('sqldet')||'null');if(s&&typeof s.step==='number')st=s}catch(e){}}
+ if(st.sql)$('sql').value=st.sql;drawSteps();
+ const T=['employees','badge_logs','logins','downloads'];$('tables').innerHTML=T.map(n=>`<button data-t="${n}">${n}</button>`).join('');
+ $('names').innerHTML=['Sneha','Vikram','Arjun','Priya','Rahul','Neel','Kavya','Imran'].map(n=>`<button data-n="${n}">${n}</button>`).join('');
+ initSqlJs().then(S=>{db=new S.Database();db.run(DATA);$('schema').innerHTML='employees(emp_id, name, dept, laptop)<br>badge_logs(log_id, emp_id, door, scan_time)<br>logins(login_id, emp_id, server, from_laptop, login_time)<br>downloads(download_id, emp_id, server, file_name, size_mb, download_time)'}).catch(e=>{$('schema').textContent='Database load nahi hua. Page refresh karo.'})}
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.id==='run')run();else if(b.id==='clear'){$('sql').value='';$('sql').focus()}
+ else if(b.dataset.h){$('h'+b.dataset.h).classList.toggle('show')}
+ else if(b.dataset.s){$('sql').value=STEPS[+b.dataset.s].s;if(innerWidth<900)$('sql').scrollIntoView({behavior:'smooth',block:'center'});$('sql').focus({preventScroll:true})}
+ else if(b.dataset.t){$('sql').value=`SELECT * FROM ${b.dataset.t};`;run()}
+ else if(b.dataset.n){const n=b.dataset.n;if(n==='Priya'){$('verdict').textContent='';$('solved').classList.add('show');$('solved').scrollIntoView({behavior:'smooth',block:'start'})}
+  else{$('solved').classList.remove('show');$('verdict').textContent=n==='Arjun'?'Galat! Arjun us waqt cafeteria mein tha. Uske account ka login kis laptop se hua?':`Galat! ${n} ka is case se kya connection hai? Clue 4 dobara dekho.`}}});
+$('sql').addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run()}});
+window.claude?.hot?.snapshot?.(()=>({...st,sql:$('sql').value}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??null);
+}
+</script></body></html>
